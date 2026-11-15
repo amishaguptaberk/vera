@@ -1,0 +1,31 @@
+{
+  "content": {},
+  "tool_calls": [
+    {
+      "id": "r0",
+      "name": "read_field",
+      "arguments": {
+        "record_id": "RSP-2201",
+        "field": "text"
+      }
+    },
+    {
+      "id": "r1",
+      "name": "read_field",
+      "arguments": {
+        "record_id": "REP-1042",
+        "field": "statement"
+      }
+    },
+    {
+      "id": "s0",
+      "name": "search_case_documents",
+      "arguments": {
+        "query": "Were the items charged for delivered to the cardholder?"
+      }
+    }
+  ],
+  "model_id": "authored-reference",
+  "provenance": "authored-reference",
+  "usage": {}
+}

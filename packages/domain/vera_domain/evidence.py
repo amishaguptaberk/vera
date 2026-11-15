@@ -72,7 +72,11 @@ MATERIAL_FIELDS: dict[str, tuple[str, ...]] = {
     "charge": ("amount_cents", "merchant", "card_last4", "cardholder_id"),
     "purchase_order": ("approved_quantity", "approved_amount_cents", "merchant"),
     "delivery_record": ("received_quantity",),
-    "receipt": ("amount_cents", "version_label"),
+    # An uploaded document is material by its bytes (sha256): replacing the file is a material
+    # change; extracting or re-indexing its text never is (that never writes a version).
+    "receipt": ("amount_cents", "version_label", "sha256"),
+    "correspondence": ("sha256",),
+    "shipping_confirmation": ("sha256",),
     "initial_report": ("statement",),
     "cardholder_profile": ("phone", "verification_target"),
     "related_charge": ("amount_cents", "merchant"),

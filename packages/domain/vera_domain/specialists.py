@@ -114,8 +114,9 @@ def validate_grounding(findings: list[Finding], read_field: ReadField) -> list[V
         cite = f"{f.record_id}.{f.field}"
         try:
             value, version = read_field(f.record_id, f.field)
-        except LookupError:
-            out.append(Violation(i, "not_found", f"{cite} does not exist"))
+        except LookupError as exc:
+            why = str(exc).strip("'\"") or "does not exist"
+            out.append(Violation(i, "not_found", f"{cite}: {why}"))
             continue
         if version != f.version:
             out.append(

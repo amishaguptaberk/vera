@@ -72,6 +72,18 @@ export const evidenceQuery = (id: string) =>
     retry: retryTransient,
   });
 
+export type DocumentDetail = S['DocumentDetail'];
+export type DocumentVersionView = S['DocumentVersionView'];
+export type PassageView = S['PassageView'];
+
+/** An uploaded document behind an evidence record (404 for records without one). */
+export const documentQuery = (id: string, recordId: string) =>
+  queryOptions({
+    queryKey: [...caseKey(id), 'documents', recordId],
+    queryFn: ({ signal }) => apiGet<DocumentDetail>(`/cases/${encodeURIComponent(id)}/documents/${encodeURIComponent(recordId)}`, signal),
+    retry: false,
+  });
+
 export const evidenceRecordQuery = (id: string, recordId: string) =>
   queryOptions({
     queryKey: [...caseKey(id), 'evidence', recordId],

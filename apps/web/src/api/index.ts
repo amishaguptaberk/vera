@@ -3,6 +3,7 @@ export { runCommand, useMaterialChange, useRunCommand, type CommandOut, type Mat
 export {
   activityQuery,
   availableActionsQuery,
+  documentQuery,
   evidenceQuery,
   filterCountsQuery,
   evidenceRecordQuery,
@@ -12,6 +13,9 @@ export {
   usersQuery,
   type ActivityBody,
   type ActivityEvent,
+  type DocumentDetail,
+  type DocumentVersionView,
+  type PassageView,
   type EvidenceRegister,
   type FilterCounts,
   type FindingView,

@@ -170,11 +170,11 @@ def _open_conflicts(session: Session, case_id: str) -> list[OpenConflict]:
             continue  # cites a superseded version: not an open conflict on current evidence
         values = []
         for link in links:
-            ver = _version(session, link.record_id, link.version)
-            assert ver is not None
             values.append(
                 ConflictValue(
-                    record_id=link.record_id, version=link.version, value=ver.fields[link.field]
+                    record_id=link.record_id,
+                    version=link.version,
+                    value=link_value(session, link.record_id, link.version, link.field),
                 )
             )
         out.append(
@@ -374,10 +374,38 @@ def _check_ref(session: Session, case_id: str, record_id: str, version: int, fie
         raise CommandError(
             "schema_invalid", 422, f"links: {record_id} v{version} is superseded by v{latest}."
         )
-    if field not in ver.fields:
+    if field not in ver.fields and passage_value(session, record_id, version, field) is None:
         raise CommandError(
             "schema_invalid", 422, f"links: {record_id} v{version} has no '{field}'."
         )
+
+
+PASSAGE_FIELD = "passage:"
+
+
+def passage_value(session: Session, record_id: str, version: int, field: str) -> str | None:
+    """A finding may cite a passage of an uploaded document: field 'passage:<id>@<hash prefix>'.
+    Returns the passage text when that passage belongs to exactly this record version and its
+    content still has that hash; None otherwise (a re-index that changed the text no longer
+    resolves an old citation)."""
+    if not field.startswith(PASSAGE_FIELD):
+        return None
+    from vera_api.models_evidence import DocumentPassage
+
+    pid, _, prefix = field.removeprefix(PASSAGE_FIELD).partition("@")
+    row = session.get(DocumentPassage, pid)
+    if row is None or row.record_id != record_id or row.record_version != version:
+        return None
+    if prefix and not row.content_hash.startswith(prefix):
+        return None
+    return row.text
+
+
+def link_value(session: Session, record_id: str, version: int, field: str) -> Any:
+    ver = _version(session, record_id, version)
+    if ver is not None and field in ver.fields:
+        return ver.fields[field]
+    return passage_value(session, record_id, version, field)
 
 
 def _own_finding(session: Session, case_id: str, finding_id: str) -> Finding:

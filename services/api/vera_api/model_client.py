@@ -277,6 +277,50 @@ PROBE_TOOL = {
 }
 
 
+def _fn(name: str, description: str, props: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": props, "required": required},
+        },
+    }
+
+
+# Document tools (granted only to specialists whose spec allows them). The case is never an
+# argument: the gateway binds every call to the specialist's own case.
+DOCUMENT_TOOL_SCHEMAS = [
+    _fn(
+        "search_case_documents",
+        "Search the case's uploaded documents. Returns passages with citations, best first, "
+        "or status insufficient_evidence when nothing answers the query.",
+        {
+            "query": {"type": "string"},
+            "record_id": {"type": "string", "description": "limit to one document record"},
+            "document_type": {
+                "type": "string",
+                "enum": ["receipt", "correspondence", "shipping_confirmation"],
+            },
+            "limit": {"type": "integer", "minimum": 1, "maximum": 8},
+        },
+        ["query"],
+    ),
+    _fn(
+        "read_document_passage",
+        "Read one passage in full by its passage_id.",
+        {"passage_id": {"type": "string"}},
+        ["passage_id"],
+    ),
+    _fn(
+        "get_document_metadata",
+        "A document record's file, type, version and processing status.",
+        {"record_id": {"type": "string"}},
+        ["record_id"],
+    ),
+]
+
+
 def probe_model(client: ModelClient) -> ProbeResult:
     """Capability check that pins a model id: JSON output and a tool-call round trip."""
     out = ProbeResult(model_id=getattr(client, "model_id", ""))

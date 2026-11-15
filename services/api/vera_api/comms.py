@@ -17,11 +17,10 @@ from vera_domain.adapters import AdapterResult
 from vera_domain.clock import Clock
 from vera_domain.enums import CaseState, CaseStep, EventType, Role, StateKind
 from vera_domain.errors import CommandError
-from vera_domain.evidence import content_hash
 from vera_domain.labels import register_event_summaries, register_labels
 from vera_domain.specialists import ExecutionMode, StepStatus
 
-from vera_api import adapters, auth, evidence, gateway, plugins
+from vera_api import adapters, auth, documents, evidence, gateway, plugins, retrieval
 from vera_api.auth import STAFF_ROLES, Actor
 from vera_api.config import Settings
 from vera_api.gateway import EffectContext
@@ -30,12 +29,13 @@ from vera_api.models import AuditEvent, CardTransaction, Case, User
 from vera_api.models_comms import Communication, CommunicationDraft, CommunicationResponse
 from vera_api.models_evidence import (
     Attachment,
+    DocumentExtraction,
     EvidenceRecord,
     EvidenceVersion,
     Finding,
     FindingLink,
 )
-from vera_api.models_runs import WorkflowRun, WorkflowStep
+from vera_api.models_runs import Job, WorkflowRun, WorkflowStep
 from vera_api.runner import SpecialistRunner, create_run
 from vera_api.worker import FAILURE_HOOKS, Touch, enqueue, register, run_once
 
@@ -386,40 +386,18 @@ def _respond(
     if user.cardholder_id is None or txn is None or user.cardholder_id != txn.cardholder_id:
         raise CommandError("request_not_found", 404, "No such request.")
     record_id: str | None = None
-    if p.attachment is not None:
-        if p.attachment.content_type not in dom.ALLOWED_TYPES:
-            raise CommandError(
-                "attachment_type_rejected", 422, "Only PDF, PNG or JPEG files can be attached."
-            )
-        record_id = f"RCP-{row.id.removeprefix('MSG-')}"
-        fields = {"file_name": p.attachment.file_name, "source_request": row.id}
-        session.add(
-            EvidenceRecord(id=record_id, case_id=case.id, kind="receipt", status="pending_review")
+    uploads = ([p.attachment] if p.attachment is not None else []) + list(p.attachments)
+    if len(uploads) > dom.MAX_DOCUMENTS:
+        raise CommandError(
+            "too_many_attachments", 422, f"Attach at most {dom.MAX_DOCUMENTS} files."
         )
-        session.flush()
-        session.add(
-            EvidenceVersion(
-                record_id=record_id,
-                version=1,
-                material_version=1,
-                fields=fields,
-                content_hash=content_hash("receipt", fields),
-                source="cardholder response",
-                created_by=actor.user_id,
-                created_at=now,
-            )
-        )
-        session.flush()
-        session.add(
-            Attachment(
-                record_id=record_id,
-                version=1,
-                uploader=actor.user_id,
-                created_at=now,
-                **p.attachment.model_dump(),
-            )
-        )
-        session.flush()
+    num = row.id.removeprefix("MSG-")
+    for i, att in enumerate(uploads):
+        # The legacy single attachment keeps its RCP- id; further files are DOC-<n>-<i>.
+        rid = f"RCP-{num}" if p.attachment is not None and i == 0 else f"DOC-{num}-{i}"
+        documents.record_upload(session, case, actor, att, rid, row.id, now)
+        record_id = record_id or rid
+    if uploads:
         evidence.recompute_snapshot(session, case)
     rsp = CommunicationResponse(
         id=f"RSP-{row.id.removeprefix('MSG-')}",
@@ -444,8 +422,83 @@ def _respond(
     run_id = create_run(
         session, case_id=case.id, mode=mode, now=now, run_id=f"{RR_PREFIX}{rsp.id}", commit=False
     )
-    enqueue(session, RR_JOB, {"run_id": run_id, "case_id": case.id}, now=now)
+    # With uploaded files the review waits until each one is extracted (or explicitly failed):
+    # the last extraction job starts it (start_review_when_documents_ready).
+    if not _documents_pending(session, row.id):
+        enqueue(session, RR_JOB, {"run_id": run_id, "case_id": case.id}, now=now)
     return {**out, "_facts": {"investigation_run_status": "running"}}
+
+
+def _document_rows(session: Session, request_id: str) -> list[tuple[str, int]]:
+    """(record_id, attachment_id) of the stored documents uploaded in reply to `request_id`."""
+    rows = session.execute(
+        select(Attachment.record_id, Attachment.id)
+        .join(
+            EvidenceVersion,
+            (EvidenceVersion.record_id == Attachment.record_id)
+            & (EvidenceVersion.version == Attachment.version),
+        )
+        .where(
+            Attachment.storage_key.is_not(None),
+            EvidenceVersion.fields["source_request"].astext == request_id,
+        )
+        .order_by(Attachment.record_id)
+    ).all()
+    return [(str(r), int(a)) for r, a in rows]
+
+
+def _documents_pending(session: Session, request_id: str) -> bool:
+    ids = [a for _, a in _document_rows(session, request_id)]
+    if not ids:
+        return False
+    pending = session.scalar(
+        select(func.count())
+        .select_from(DocumentExtraction)
+        .where(
+            DocumentExtraction.attachment_id.in_(ids),
+            DocumentExtraction.status.not_in(documents.TERMINAL),
+        )
+    )
+    return bool(pending)
+
+
+def start_review_when_documents_ready(session: Session, attachment_id: int) -> None:
+    """Called when an extraction reaches a terminal state: once every document of the reply is
+    terminal, enqueue the reply's review exactly once."""
+    att = session.get(Attachment, attachment_id)
+    if att is None:
+        session.rollback()
+        return
+    ver = session.scalars(
+        select(EvidenceVersion).where(
+            EvidenceVersion.record_id == att.record_id, EvidenceVersion.version == 1
+        )
+    ).first()
+    request_id = (ver.fields or {}).get("source_request") if ver else None
+    rsp = (
+        session.scalars(
+            select(CommunicationResponse).where(
+                CommunicationResponse.communication_id == request_id
+            )
+        ).first()
+        if request_id
+        else None
+    )
+    if rsp is None or _documents_pending(session, str(request_id)):
+        session.rollback()
+        return
+    run = session.get(WorkflowRun, f"{RR_PREFIX}{rsp.id}")
+    if run is None or run.status != "running":
+        session.rollback()
+        return
+    queued = session.scalar(
+        select(func.count())
+        .select_from(Job)
+        .where(Job.kind == RR_JOB, Job.payload["run_id"].astext == run.id)
+    )
+    if not queued:
+        enqueue(session, RR_JOB, {"run_id": run.id, "case_id": run.case_id})
+    session.commit()
 
 
 def _review(
@@ -522,14 +575,19 @@ def _review_after(
     if rsp is None or rsp.evidence_record_id is None:
         return
     if p.outcome == "complete" or p.receipt_accepted:
-        evidence.set_status_once(
-            session,
-            case,
-            rsp.evidence_record_id,
-            "supporting",
-            f"Receipt accepted in the review of {rsp.id} ({p.outcome})",
-            now,
-        )
+        # The review covers every file the reply attached, not only the first.
+        records = [rsp.evidence_record_id] + [
+            r for r, _ in _document_rows(session, row.id) if r != rsp.evidence_record_id
+        ]
+        for rid in records:
+            evidence.set_status_once(
+                session,
+                case,
+                rid,
+                "supporting",
+                f"Attachment accepted in the review of {rsp.id} ({p.outcome})",
+                now,
+            )
 
 
 def _request_key(session: Session, case: Case, body: dict[str, Any]) -> dict[str, object]:
@@ -698,6 +756,7 @@ class CardholderRequestList(BaseModel):
 class ResponseIn(BaseModel):
     text: str
     attachment: dom.ResponseAttachment | None = None
+    attachments: list[dom.ResponseAttachment] = []
 
 
 class ResponseOut(BaseModel):
@@ -845,6 +904,8 @@ def post_response(
     payload: dict[str, Any] = {"request_id": request_id, "text": body.text}
     if body.attachment is not None:
         payload["attachment"] = body.attachment.model_dump()
+    if body.attachments:
+        payload["attachments"] = [a.model_dump() for a in body.attachments]
     gateway.execute_command(
         session,
         now=clock.now(),
@@ -913,9 +974,16 @@ def _run_specialist(
     def apply(output: BaseModel) -> None:
         store(factory, case_id, run_id, output)
 
-    outcome = SpecialistRunner(_inv().client_for, read, _inv()._clock()).run_step(
-        session, run_id, step_key, spec, inputs, mode, apply, touch
-    )
+    documents_factory = None
+    if dom.DOCUMENT_TOOLS & spec.allowed_tools and isinstance(inputs, dom.DocumentReviewInput):
+        scope = frozenset(inputs.document_record_ids)
+
+        def documents_factory(s: Session, cid: str) -> retrieval.DocumentTools:
+            return retrieval.DocumentTools(s, cid, record_ids=scope)
+
+    outcome = SpecialistRunner(
+        _inv().client_for, read, _inv()._clock(), documents=documents_factory
+    ).run_step(session, run_id, step_key, spec, inputs, mode, apply, touch)
     if outcome.status == StepStatus.SUCCEEDED.value:
         return
     if step_key != dom.RESPONSE_REVIEWER:
@@ -1001,10 +1069,40 @@ def _build_review(
             return texts[(record_id, field)], 1
         return evidence(record_id, field)
 
+    allowed = frozenset({rsp.id, row.id, rep})
+    docs = sorted({r for r, _ in _document_rows(session, row.id)})
+    if docs:
+        # In document mode the reviewer may also read the typed purchase records, to state
+        # where a document agrees or disagrees with them (both sides cited).
+        typed = set(
+            session.scalars(
+                select(EvidenceRecord.id).where(
+                    EvidenceRecord.case_id == case_id,
+                    EvidenceRecord.kind.in_(("purchase_order", "delivery_record", "charge")),
+                )
+            ).all()
+        )
+        allowed = allowed | typed
+        record_reader = _evidence_reader(session, case_id, lambda r, f: r in typed)
+
+        def doc_read(record_id: str, field: str) -> tuple[Any, int]:
+            if record_id in typed:
+                return record_reader(record_id, field)
+            return read(record_id, field)
+
+        doc_in = dom.DocumentReviewInput(
+            case_id=case_id,
+            request_id=row.id,
+            response_id=rsp.id,
+            initial_report_id=rep,
+            document_record_ids=docs,
+            open_questions=list(row.questions),
+        )
+        return dom.document_review_spec(allowed, frozenset(docs)), doc_in, doc_read
     inputs = dom.ResponseReviewInput(
         case_id=case_id, request_id=row.id, response_id=rsp.id, initial_report_id=rep
     )
-    return dom.response_review_spec(frozenset({rsp.id, row.id, rep})), inputs, read
+    return dom.response_review_spec(allowed), inputs, read
 
 
 def _store_review(
@@ -1025,6 +1123,50 @@ def _store_review(
         },
         _inv().specialist_actor(dom.RESPONSE_REVIEWER),
     )
+    if isinstance(out, dom.DocumentReviewOutput):
+        _store_document_findings(factory, case_id, run_id, out)
+
+
+def _link(c: dom.ReviewCitation) -> dict[str, Any]:
+    """A passage citation is stored with its content-hash prefix, so the link keeps naming the
+    exact text it was made on even if the document is re-indexed later."""
+    fld = c.field
+    if fld.startswith(evidence.PASSAGE_FIELD) and "@" not in fld:
+        fld = f"{fld}@{str(c.value)[:16]}"
+    return {"record_id": c.record_id, "version": c.version, "field": fld}
+
+
+def _store_document_findings(
+    factory: sessionmaker[Session], case_id: str, run_id: str, out: dom.DocumentReviewOutput
+) -> None:
+    """Each document finding the grounding validator accepted becomes a register finding through
+    record_finding: a contradiction is an open conflict (it can only block policy, never satisfy
+    it), support is a note, and 'insufficient' is an explicit discrepancy on the document."""
+    for i, f in enumerate(out.document_findings):
+        links = [_link(c) for c in f.citations]
+        if f.assessment == "contradicts":
+            kind, conflict = "conflict", f.conflict_field
+        elif f.assessment == "supports":
+            kind, conflict = "note", None
+        else:
+            kind, conflict = "discrepancy", None
+            if not links:
+                continue
+        fid = f"FND-{run_id}-doc-{i}"
+        _inv()._execute_retrying(
+            factory,
+            case_id,
+            "record_finding",
+            f"finding:{fid}",
+            {
+                "finding_id": fid,
+                "kind": kind,
+                "statement": f"Documents · {f.question}: {f.statement}"[:1000],
+                "links": links,
+                "conflict_field": conflict,
+            },
+            _inv().specialist_actor(dom.RESPONSE_REVIEWER),
+        )
 
 
 @register(RR_JOB)

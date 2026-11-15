@@ -303,7 +303,9 @@ def _variant_root(world: World, variant: str) -> Path:
     return root
 
 
-def _override_root(world: World, specialist: str, turns: list[dict[str, Any]]) -> Path:
+def _override_root(
+    world: World, specialist: str, turns: list[dict[str, Any]], prompt_version: str = "v1"
+) -> Path:
     """A copy of the reference recordings with one specialist's CHG-1042 turns replaced.
 
     Used where a case needs the model to say something the single reference recording does not
@@ -314,7 +316,8 @@ def _override_root(world: World, specialist: str, turns: list[dict[str, Any]]) -
     world._tmp.append(tmp)
     root = tmp / "rec"
     shutil.copytree(RECORDINGS, root)
-    folder = root / specialist / "v1"
+    folder = root / specialist / prompt_version
+    folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob(f"{CASE}*.json"):
         old.unlink()
     for i, turn in enumerate(turns):
@@ -600,7 +603,10 @@ def do_service(w: World, step: dict[str, Any], ctx: str) -> None:
     elif name == "stall_job":
         w.vars["stalled_job"] = w.stall_job()
     elif name == "recording_override":
-        w.patch("RECORDINGS_ROOT", _override_root(w, step["specialist"], step["turns"]))
+        w.patch(
+            "RECORDINGS_ROOT",
+            _override_root(w, step["specialist"], step["turns"], step.get("prompt_version", "v1")),
+        )
     elif name == "voice_provider":
         _elevenlabs(w)
     elif name == "webhook":

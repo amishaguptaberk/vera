@@ -1,8 +1,16 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { evidenceQuery, evidenceRecordQuery, type ActionView, type EvidenceRegister, type FindingView } from '@/api';
+import { useEffect, useState } from 'react';
+import {
+  documentQuery,
+  evidenceQuery,
+  evidenceRecordQuery,
+  type ActionView,
+  type DocumentVersionView,
+  type EvidenceRegister,
+  type FindingView,
+} from '@/api';
 import { Button, Field, Skeleton } from '@/design-system/primitives';
 import styles from './CaseWorkspace.module.css';
 
@@ -20,6 +28,7 @@ const KIND_LABEL = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.to
 const GROUPS: readonly (readonly [string, (kind: string) => boolean])[] = [
   ['Charge and report', (k) => k === 'charge' || k === 'initial_report' || k === 'cardholder_profile'],
   ['Purchase and delivery', (k) => k === 'purchase_order' || k === 'delivery_record' || k === 'receipt' || k === 'order_confirmation'],
+  ['Cardholder documents', (k) => k === 'correspondence' || k === 'shipping_confirmation'],
   ['Related charges', (k) => k === 'related_charge'],
 ];
 
@@ -34,9 +43,123 @@ export function citations(f: FindingView): Citation[] {
     .filter((c) => c.record_id);
 }
 
+/** A finding may cite a passage of an uploaded document: field "passage:<id>@<hash prefix>". */
+export const passageOf = (field: string | null) => (field && field.startsWith('passage:') ? field.slice(8).split('@')[0] : null);
+const passageAnchor = (id: string) => `passage-${id}`;
+const DOC_KINDS = new Set(['receipt', 'correspondence', 'shipping_confirmation']);
+const STANCE_LABEL = { supports: 'Supports', contradicts: 'Contradicts', flags: 'Flags' } as const;
+const EXTRACTION_LABEL: Record<string, string> = {
+  queued: 'Waiting to be processed',
+  running: 'Processing',
+  succeeded: 'Text extracted',
+  failed: 'Could not be read',
+};
+const METHOD_LABEL: Record<string, string> = { pdf_text: 'PDF text layer', ocr: 'OCR', mixed: 'PDF text layer and OCR' };
+const fmtBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+function DocumentVersion({ v, focus }: { v: DocumentVersionView; focus: string | null }) {
+  const ext = v.extraction;
+  const pdf = v.content_type === 'application/pdf';
+  return (
+    <div className={v.current ? styles.verBlock : `${styles.verBlock} ${styles.superseded}`} data-testid={`document-v${v.version}`}>
+      <div className={styles.evg}>
+        Document · version {v.version}
+        {v.current ? ' · current' : ' · superseded'}
+      </div>
+      <dl className={styles.fields}>
+        <div className={styles.fld}>
+          <dt>File</dt>
+          <dd>
+            {v.file_name} · {KIND_LABEL(v.document_type ?? 'document')} · {fmtBytes(v.size_bytes)}
+            {v.original_url ? (
+              <>
+                {' · '}
+                <a href={v.original_url} target="_blank" rel="noreferrer">
+                  Open original
+                </a>
+              </>
+            ) : (
+              ' · original not stored (metadata only)'
+            )}
+          </dd>
+        </div>
+        <div className={styles.fld}>
+          <dt>Processing</dt>
+          <dd data-testid="extraction-status">
+            {ext ? (
+              <>
+                <span className={`${styles.est} ${ext.status === 'succeeded' ? styles.est_supporting : ext.status === 'failed' ? styles.est_conflicting : ''}`}>
+                  {EXTRACTION_LABEL[ext.status] ?? ext.status}
+                </span>
+                {ext.status === 'succeeded'
+                  ? ` · ${METHOD_LABEL[ext.method ?? ''] ?? ext.method} · ${ext.page_count} page${ext.page_count === 1 ? '' : 's'} · ${ext.passage_count} passages`
+                  : ''}
+                {ext.error ? ` · ${ext.error}` : ''}
+              </>
+            ) : (
+              'Not processed'
+            )}
+          </dd>
+        </div>
+        <div className={styles.fld}>
+          <dt>Provenance</dt>
+          <dd>
+            Uploaded by {v.uploaded_by} · SHA-256 {v.sha256.slice(0, 12)}…{ext ? ` · parser ${ext.parser_version}` : ''}
+          </dd>
+        </div>
+      </dl>
+      {v.passages.length ? (
+        <>
+          <div className={styles.evg}>Extracted passages</div>
+          <ol className={styles.passages} aria-label={`Passages of version ${v.version}`}>
+            {v.passages.map((p) => (
+              <li key={p.passage_id} id={passageAnchor(p.passage_id)} className={p.passage_id === focus ? `${styles.passage} ${styles.passageFocus}` : styles.passage} data-testid="passage">
+                <div className={styles.s2}>
+                  {pdf && v.original_url ? (
+                    <a href={`${v.original_url}#page=${p.page}`} target="_blank" rel="noreferrer">
+                      Page {p.page}
+                    </a>
+                  ) : (
+                    `Page ${p.page}`
+                  )}
+                  {` · passage ${p.passage_index + 1}`}
+                  {p.method === 'ocr' ? ' · OCR' : ''}
+                </div>
+                <p className={styles.passageText}>{p.text}</p>
+                {p.findings.map((f) => (
+                  <div key={f.finding_id} className={styles.passageFinding} data-stance={f.stance}>
+                    <span className={styles.findingTag}>{STANCE_LABEL[f.stance]}</span> {f.statement}
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function DocumentSection({ caseId, recordId, focus }: { caseId: string; recordId: string; focus: string | null }) {
+  const q = useQuery(documentQuery(caseId, recordId));
+  useEffect(() => {
+    if (focus && q.data) document.getElementById(passageAnchor(focus))?.scrollIntoView?.({ block: 'center' });
+  }, [focus, q.data]);
+  if (!q.data) return q.isError ? null : <Skeleton height={60} />;
+  return (
+    <div data-testid="document-section">
+      {q.data.versions.map((v) => (
+        <DocumentVersion key={v.attachment_id} v={v} focus={focus} />
+      ))}
+    </div>
+  );
+}
+
 const fmtVal = (v: unknown) => (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(v));
 
-function RecordView({ caseId, recordId, onBack, onSelect }: { caseId: string; recordId: string; onBack: () => void; onSelect: (id: string) => void }) {
+function RecordView({ caseId, recordId: sel, onBack, onSelect }: { caseId: string; recordId: string; onBack: () => void; onSelect: (id: string) => void }) {
+  // A passage citation selects "<record id>#<passage id>": open the record at that passage.
+  const [recordId, focus = null] = sel.split('#') as [string, string?];
   const q = useQuery(evidenceRecordQuery(caseId, recordId));
   const r = q.data;
   return (
@@ -75,6 +198,7 @@ function RecordView({ caseId, recordId, onBack, onSelect }: { caseId: string; re
                 </dl>
               </div>
             ))}
+          {DOC_KINDS.has(r.kind) ? <DocumentSection caseId={caseId} recordId={recordId} focus={focus} /> : null}
           {r.findings.length ? (
             <>
               <div className={styles.evg}>Findings citing this record</div>
@@ -96,13 +220,16 @@ function Findings({ findings, onSelect }: { findings: readonly FindingView[]; on
             <span className={styles.findingTag}>Finding</span> {f.statement}
           </div>
           <div className={styles.cites}>
-            {citations(f).map((c, i) => (
-              <button key={i} type="button" className={styles.ref} onClick={() => onSelect(c.record_id)}>
-                {c.record_id}
-                {c.version !== null ? ` · v${c.version}` : ''}
-                {c.field ? ` · ${c.field}` : ''}
-              </button>
-            ))}
+            {citations(f).map((c, i) => {
+              const passage = passageOf(c.field);
+              return (
+                <button key={i} type="button" className={styles.ref} onClick={() => onSelect(passage ? `${c.record_id}#${passage}` : c.record_id)}>
+                  {c.record_id}
+                  {c.version !== null ? ` · v${c.version}` : ''}
+                  {passage ? ` · ${passage.split('-').slice(-2).join(' ').replace(/^p(\d+) (\d+)$/, (_m, pg, ix) => `page ${pg}, passage ${Number(ix) + 1}`)}` : c.field ? ` · ${c.field}` : ''}
+                </button>
+              );
+            })}
           </div>
         </li>
       ))}

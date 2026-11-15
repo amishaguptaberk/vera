@@ -1,0 +1,45 @@
+{
+  "content": {},
+  "tool_calls": [
+    {
+      "id": "s1",
+      "name": "search_case_documents",
+      "arguments": {
+        "query": "quantity of pumps and total amount charged",
+        "document_type": "receipt"
+      }
+    },
+    {
+      "id": "p0",
+      "name": "read_document_passage",
+      "arguments": {
+        "passage_id": "PSG-DOC-2201-2-v1-p1-1"
+      }
+    },
+    {
+      "id": "p1",
+      "name": "read_document_passage",
+      "arguments": {
+        "passage_id": "PSG-DOC-2201-1-v1-p1-0"
+      }
+    },
+    {
+      "id": "p2",
+      "name": "read_document_passage",
+      "arguments": {
+        "passage_id": "PSG-DOC-2201-0-v1-p1-0"
+      }
+    },
+    {
+      "id": "f0",
+      "name": "read_field",
+      "arguments": {
+        "record_id": "PO-219",
+        "field": "approved_quantity"
+      }
+    }
+  ],
+  "model_id": "authored-reference",
+  "provenance": "authored-reference",
+  "usage": {}
+}

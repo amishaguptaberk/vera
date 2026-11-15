@@ -2015,6 +2015,144 @@
         "title": "DisputeSummary",
         "type": "object"
       },
+      "DocumentDetail": {
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "current_version": {
+            "title": "Current Version",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersionView"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "record_id",
+          "kind",
+          "current_version",
+          "versions"
+        ],
+        "title": "DocumentDetail",
+        "type": "object"
+      },
+      "DocumentVersionView": {
+        "properties": {
+          "attachment_id": {
+            "title": "Attachment Id",
+            "type": "integer"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Type"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExtractionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "original_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Url"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageView"
+            },
+            "title": "Passages",
+            "type": "array"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "boolean"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          },
+          "uploaded_by": {
+            "title": "Uploaded By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "current",
+          "attachment_id",
+          "file_name",
+          "content_type",
+          "document_type",
+          "size_bytes",
+          "sha256",
+          "uploaded_by",
+          "uploaded_at",
+          "stored",
+          "original_url",
+          "extraction",
+          "passages"
+        ],
+        "title": "DocumentVersionView",
+        "type": "object"
+      },
       "DraftOut": {
         "properties": {
           "from_version": {
@@ -2340,6 +2478,84 @@
           "event_ids"
         ],
         "title": "ExpireOut",
+        "type": "object"
+      },
+      "ExtractionView": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "extraction_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Ms"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "parser_version": {
+            "title": "Parser Version",
+            "type": "string"
+          },
+          "passage_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passage Count"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "method",
+          "parser_version",
+          "page_count",
+          "passage_count",
+          "error",
+          "extraction_ms"
+        ],
+        "title": "ExtractionView",
         "type": "object"
       },
       "FaultRequest": {
@@ -3068,6 +3284,90 @@
         "title": "PacketStatement",
         "type": "object"
       },
+      "PassageFinding": {
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "stance": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "flags"
+            ],
+            "title": "Stance",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "kind",
+          "status",
+          "statement",
+          "stance"
+        ],
+        "title": "PassageFinding",
+        "type": "object"
+      },
+      "PassageView": {
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PassageFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "passage_id": {
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "passage_index": {
+            "title": "Passage Index",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passage_id",
+          "page",
+          "passage_index",
+          "text",
+          "content_hash",
+          "method",
+          "findings"
+        ],
+        "title": "PassageView",
+        "type": "object"
+      },
       "Person": {
         "properties": {
           "id": {
@@ -3508,6 +3808,39 @@
         "title": "RecordSummary",
         "type": "object"
       },
+      "ReplaceIn": {
+        "properties": {
+          "case_id": {
+            "default": "CHG-1042",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "content_base64": {
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "file_name",
+          "content_type",
+          "content_base64"
+        ],
+        "title": "ReplaceIn",
+        "type": "object"
+      },
       "ReportIn": {
         "properties": {
           "report_id": {
@@ -3561,10 +3894,32 @@
       "ResponseAttachment": {
         "additionalProperties": false,
         "properties": {
+          "content_base64": {
+            "anyOf": [
+              {
+                "maxLength": 13981016,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Base64"
+          },
           "content_type": {
             "maxLength": 64,
             "minLength": 1,
             "title": "Content Type",
+            "type": "string"
+          },
+          "document_type": {
+            "default": "receipt",
+            "enum": [
+              "receipt",
+              "correspondence",
+              "shipping_confirmation"
+            ],
+            "title": "Document Type",
             "type": "string"
           },
           "file_name": {
@@ -3605,6 +3960,14 @@
                 "type": "null"
               }
             ]
+          },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResponseAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
           },
           "text": {
             "title": "Text",
@@ -5529,6 +5892,110 @@
         "summary": "Get Decision Packet"
       }
     },
+    "/api/cases/{case_id}/documents/{record_id}": {
+      "get": {
+        "operationId": "get_document_api_cases__case_id__documents__record_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document"
+      }
+    },
+    "/api/cases/{case_id}/documents/{record_id}/original/{attachment_id}": {
+      "get": {
+        "description": "The stored original, for staff only, scoped to its case and record.",
+        "operationId": "get_original_api_cases__case_id__documents__record_id__original__attachment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {},
+              "image/jpeg": {},
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Original"
+      }
+    },
     "/api/cases/{case_id}/evidence": {
       "get": {
         "operationId": "get_evidence_api_cases__case_id__evidence_get",
@@ -6004,6 +6471,47 @@
           }
         },
         "summary": "Material Change"
+      }
+    },
+    "/api/demo/replace-document": {
+      "post": {
+        "description": "Synthetic only: a source-system correction of a stored document (a material change).",
+        "operationId": "demo_replace_api_demo_replace_document_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Demo Replace Api Demo Replace Document Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Demo Replace"
       }
     },
     "/api/demo/reset": {

@@ -28,7 +28,13 @@ from vera_domain.specialists import (
 )
 
 from vera_api.intake import _emit
-from vera_api.model_client import PROBE_TOOL, ModelClient, ModelError, ModelResult
+from vera_api.model_client import (
+    DOCUMENT_TOOL_SCHEMAS,
+    PROBE_TOOL,
+    ModelClient,
+    ModelError,
+    ModelResult,
+)
 from vera_api.models import Case
 from vera_api.models_runs import WorkflowRun, WorkflowStep
 from vera_api.tool_gateway import ScopeViolation, ToolGateway
@@ -93,11 +99,22 @@ def _wire_tool_call(tc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# documents(session, case_id) -> the step's document tools, bound to that case (None = none).
+DocumentsFactory = Callable[[Session, str], Any]
+
+
 class SpecialistRunner:
-    def __init__(self, client_factory: ClientFactory, read_field: ReadField, clock: Clock) -> None:
+    def __init__(
+        self,
+        client_factory: ClientFactory,
+        read_field: ReadField,
+        clock: Clock,
+        documents: DocumentsFactory | None = None,
+    ) -> None:
         self._factory = client_factory
         self._read_field = read_field
         self._clock = clock
+        self._documents = documents
 
     def run_step(
         self,
@@ -159,7 +176,8 @@ class SpecialistRunner:
             self._emit(session, case, RunEventType.RUN_STEP_STARTED, spec, step_key, mode, {})
         session.commit()
 
-        gateway = ToolGateway(spec, case.id, self._read_field)
+        docs = self._documents(session, case.id) if self._documents is not None else None
+        gateway = ToolGateway(spec, case.id, self._read_field, docs)
         usage: dict[str, Any] = {}
         state: dict[str, Any] = {"attempts": 0, "model_id": None, "heartbeat": heartbeat}
         try:
@@ -245,6 +263,7 @@ class SpecialistRunner:
         messages = spec.build_messages(typed_in)
         schema = spec.output_schema.model_json_schema()
         tools = [PROBE_TOOL] if "read_field" in spec.allowed_tools else []
+        tools += [t for t in DOCUMENT_TOOL_SCHEMAS if t["function"]["name"] in spec.allowed_tools]
         last_reason = FailureReason.SCHEMA_INVALID
         last_message = ""
         for _attempt in range(VALIDATION_RETRIES + 1):

@@ -1,0 +1,487 @@
+{
+  "dataset": {
+    "documents": 10,
+    "answerable_queries": 18,
+    "unanswerable_queries": 6,
+    "data": "synthetic; no customer records"
+  },
+  "pipeline": {
+    "extractions_succeeded": 10,
+    "passages": 12,
+    "extraction_ms_p50": 1.0,
+    "extraction_ms_p95": 70.0,
+    "indexing_ms_p50": 2.0,
+    "indexing_ms_p95": 5.0
+  },
+  "modes": {
+    "hybrid": {
+      "recall_at_1": 0.833,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 0.907,
+      "answer_support_at_3": 0.944,
+      "citation_correctness": 1.0,
+      "citations_checked": 62,
+      "insufficient_on_unanswerable": "3/6",
+      "abstained_on_unanswerable": "6/6",
+      "not_ok_on_answerable": "2/18",
+      "latency_ms_p50": 3.622,
+      "latency_ms_p95": 9.229,
+      "queries": [
+        {
+          "query": "Was the order delivered to the cardholder?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "Who signed for the delivery?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-09"
+          ]
+        },
+        {
+          "query": "How many pumps were shipped?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "What was the total amount charged for the pumps?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-06",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "unit price of the transfer pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "tracking number for the shipment",
+          "status": "weak_match",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-05",
+            "EVAL-07"
+          ]
+        },
+        {
+          "query": "which carrier shipped the order",
+          "status": "ok",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "return policy for the equipment",
+          "status": "ok",
+          "first_gold_rank": 3,
+          "top3": [
+            "EVAL-07",
+            "EVAL-10",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "how long is the warranty",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "serial number of the pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05",
+            "DOC-2201-0",
+            "DOC-2201-1"
+          ]
+        },
+        {
+          "query": "cost of the hotel stay",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "approved quantity on the purchase order",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-08",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "did the merchant confirm the order by email",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "RMA number for the return",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-07",
+            "DOC-2201-0",
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "when did the charge post to the card",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-10",
+            "DOC-2201-0",
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "crates received at the loading dock",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-09",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "delivery signature confirmation",
+          "status": "weak_match",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "count of units shipped",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "mortgage escrow balance",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "cardholder's date of birth",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "DOC-2201-0",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "airline baggage fee",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "employee social security number",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-05",
+            "EVAL-07"
+          ]
+        },
+        {
+          "query": "interest rate on the loan",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "restaurant tip amount",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-08"
+          ]
+        }
+      ]
+    },
+    "keyword": {
+      "recall_at_1": 0.889,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 0.944,
+      "answer_support_at_3": 0.944,
+      "citation_correctness": 1.0,
+      "citations_checked": 62,
+      "insufficient_on_unanswerable": "3/6",
+      "abstained_on_unanswerable": "6/6",
+      "not_ok_on_answerable": "2/18",
+      "latency_ms_p50": 3.575,
+      "latency_ms_p95": 4.896,
+      "queries": [
+        {
+          "query": "Was the order delivered to the cardholder?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "Who signed for the delivery?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-09"
+          ]
+        },
+        {
+          "query": "How many pumps were shipped?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "What was the total amount charged for the pumps?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-06",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "unit price of the transfer pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "tracking number for the shipment",
+          "status": "weak_match",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-05",
+            "EVAL-07"
+          ]
+        },
+        {
+          "query": "which carrier shipped the order",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "return policy for the equipment",
+          "status": "ok",
+          "first_gold_rank": 2,
+          "top3": [
+            "EVAL-07",
+            "DOC-2201-0",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "how long is the warranty",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "serial number of the pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05",
+            "DOC-2201-0",
+            "DOC-2201-1"
+          ]
+        },
+        {
+          "query": "cost of the hotel stay",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "approved quantity on the purchase order",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-08",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "did the merchant confirm the order by email",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "RMA number for the return",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-07",
+            "DOC-2201-0",
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "when did the charge post to the card",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-10",
+            "DOC-2201-0",
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "crates received at the loading dock",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-09",
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "delivery signature confirmation",
+          "status": "weak_match",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "count of units shipped",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "mortgage escrow balance",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "cardholder's date of birth",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "DOC-2201-0",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "airline baggage fee",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "employee social security number",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-05",
+            "EVAL-07"
+          ]
+        },
+        {
+          "query": "interest rate on the loan",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "restaurant tip amount",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-08"
+          ]
+        }
+      ]
+    }
+  },
+  "note": "Latencies are wall-clock on this machine (in-process, local Postgres) and vary by environment; quality metrics are deterministic."
+}

@@ -302,6 +302,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/documents/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document */
+        get: operations["get_document_api_cases__case_id__documents__record_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/documents/{record_id}/original/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Original
+         * @description The stored original, for staff only, scoped to its case and record.
+         */
+        get: operations["get_original_api_cases__case_id__documents__record_id__original__attachment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/replace-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Replace
+         * @description Synthetic only: a source-system correction of a stored document (a material change).
+         */
+        post: operations["demo_replace_api_demo_replace_document_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/communications": {
         parameters: {
             query?: never;
@@ -1546,6 +1603,52 @@ export interface components {
             /** Narrative Status */
             narrative_status?: ("pending" | "ready" | "failed") | null;
         };
+        /** DocumentDetail */
+        DocumentDetail: {
+            /** Case Id */
+            case_id: string;
+            /** Record Id */
+            record_id: string;
+            /** Kind */
+            kind: string;
+            /** Current Version */
+            current_version: number;
+            /** Versions */
+            versions: components["schemas"]["DocumentVersionView"][];
+        };
+        /** DocumentVersionView */
+        DocumentVersionView: {
+            /** Version */
+            version: number;
+            /** Current */
+            current: boolean;
+            /** Attachment Id */
+            attachment_id: number;
+            /** File Name */
+            file_name: string;
+            /** Content Type */
+            content_type: string;
+            /** Document Type */
+            document_type: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /** Uploaded By */
+            uploaded_by: string;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            /** Stored */
+            stored: boolean;
+            /** Original Url */
+            original_url: string | null;
+            extraction: components["schemas"]["ExtractionView"] | null;
+            /** Passages */
+            passages: components["schemas"]["PassageView"][];
+        };
         /** DraftOut */
         DraftOut: {
             /** Version */
@@ -1664,6 +1767,23 @@ export interface components {
             };
             /** Event Ids */
             event_ids: string[];
+        };
+        /** ExtractionView */
+        ExtractionView: {
+            /** Status */
+            status: string;
+            /** Method */
+            method: string | null;
+            /** Parser Version */
+            parser_version: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Passage Count */
+            passage_count: number | null;
+            /** Error */
+            error: string | null;
+            /** Extraction Ms */
+            extraction_ms: number | null;
         };
         /** FaultRequest */
         FaultRequest: {
@@ -1970,6 +2090,39 @@ export interface components {
             /** Citations */
             citations: components["schemas"]["Citation"][];
         };
+        /** PassageFinding */
+        PassageFinding: {
+            /** Finding Id */
+            finding_id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Statement */
+            statement: string;
+            /**
+             * Stance
+             * @enum {string}
+             */
+            stance: "supports" | "contradicts" | "flags";
+        };
+        /** PassageView */
+        PassageView: {
+            /** Passage Id */
+            passage_id: string;
+            /** Page */
+            page: number;
+            /** Passage Index */
+            passage_index: number;
+            /** Text */
+            text: string;
+            /** Content Hash */
+            content_hash: string;
+            /** Method */
+            method: string;
+            /** Findings */
+            findings: components["schemas"]["PassageFinding"][];
+        };
         /** Person */
         Person: {
             /** Id */
@@ -2120,6 +2273,22 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ReplaceIn */
+        ReplaceIn: {
+            /**
+             * Case Id
+             * @default CHG-1042
+             */
+            case_id: string;
+            /** Record Id */
+            record_id: string;
+            /** File Name */
+            file_name: string;
+            /** Content Type */
+            content_type: string;
+            /** Content Base64 */
+            content_base64: string;
+        };
         /** ReportIn */
         ReportIn: {
             /** Report Id */
@@ -2148,12 +2317,25 @@ export interface components {
             size_bytes: number;
             /** Sha256 */
             sha256: string;
+            /** Content Base64 */
+            content_base64?: string | null;
+            /**
+             * Document Type
+             * @default receipt
+             * @enum {string}
+             */
+            document_type: "receipt" | "correspondence" | "shipping_confirmation";
         };
         /** ResponseIn */
         ResponseIn: {
             /** Text */
             text: string;
             attachment?: components["schemas"]["ResponseAttachment"] | null;
+            /**
+             * Attachments
+             * @default []
+             */
+            attachments: components["schemas"]["ResponseAttachment"][];
         };
         /** ResponseOut */
         ResponseOut: {
@@ -3036,6 +3218,108 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FaultRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_api_cases__case_id__documents__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_original_api_cases__case_id__documents__record_id__original__attachment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                record_id: string;
+                attachment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "image/png": unknown;
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    demo_replace_api_demo_replace_document_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceIn"];
             };
         };
         responses: {

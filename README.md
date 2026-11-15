@@ -13,6 +13,7 @@ Each specialist is an LLM-powered, tool-constrained agent that reads scoped evid
 - Case intake, evidence gathering and a single derived case state for every charge report
 - Nine LLM specialists for investigation, cardholder follow-up, decision and dispute packets, and prevention
 - Cardholder questions, one-time-code identity checks and consented voice verification calls
+- Cardholder document uploads (PDF, PNG, JPEG) with text extraction, case-scoped hybrid search and passage-level citations ([docs/document-rag.md](docs/document-rag.md))
 - Reviewer approval bound to the evidence snapshot and policy version
 - Provisional credit, network dispute, card controls and closure through simulated adapters
 - Role-based views for the analyst, reviewer, card admin and cardholder
@@ -135,6 +136,7 @@ uv run ruff check . && uv run mypy packages services
 uv run alembic upgrade head
 uv run pytest -q
 uv run python -m evals.harness        # regression scenarios + 48 evaluation cases; writes artifacts/eval-report.{json,md}
+uv run python -m evals.rag_eval       # document retrieval eval vs keyword baseline; writes artifacts/rag-eval.{json,md}
 
 cd apps/web && npm ci
 npm run typecheck && npm run lint && npm test && npm run build

@@ -1,0 +1,70 @@
+{
+  "content": {
+    "classification": "conflicting",
+    "citations": [
+      {
+        "record_id": "RSP-2201",
+        "version": 1,
+        "field": "text",
+        "value": "Attached are my receipt, the merchant email and the shipping confirmation.",
+        "statement": "The reply supplies documents about the order."
+      },
+      {
+        "record_id": "REP-1042",
+        "version": 1,
+        "field": "statement",
+        "value": "I do not recognize this charge.",
+        "statement": "The initial report says the cardholder does not recognize it."
+      }
+    ],
+    "document_findings": [
+      {
+        "question": "Did the merchant deliver the items charged for?",
+        "assessment": "supports",
+        "statement": "The shipping confirmation and the merchant's email both record two pumps delivered to dock 3 on Nov 8.",
+        "citations": [
+          {
+            "record_id": "DOC-2201-2",
+            "version": 1,
+            "field": "passage:PSG-DOC-2201-2-v1-p1-1",
+            "value": "82f132630556498659b7ef00b6fad83d4f4a35986171b1be9a8ae2b0f4df63ba",
+            "statement": "Shipping confirmation: 2 units delivered Nov 8."
+          },
+          {
+            "record_id": "DOC-2201-1",
+            "version": 1,
+            "field": "passage:PSG-DOC-2201-1-v1-p1-0",
+            "value": "29138cee57a8ce1a68c06c15d71007816da1ea41af6ae863b59c041b413b236e",
+            "statement": "Merchant email: both units delivered Nov 8."
+          }
+        ]
+      },
+      {
+        "question": "Does the receipt match the approved purchase order?",
+        "assessment": "contradicts",
+        "conflict_field": "quantity",
+        "statement": "The receipt charges for 2 pumps; PO-219 approved 1.",
+        "citations": [
+          {
+            "record_id": "DOC-2201-0",
+            "version": 1,
+            "field": "passage:PSG-DOC-2201-0-v1-p1-0",
+            "value": "9957c3c7ba9a39652cba87f180ad8a4bc7d66ee81981e7390a170a2bf29d502f",
+            "statement": "Receipt: Qty 2, total $2,840.00."
+          },
+          {
+            "record_id": "PO-219",
+            "version": 1,
+            "field": "approved_quantity",
+            "value": 1,
+            "statement": "PO-219 approves 1 unit."
+          }
+        ]
+      }
+    ]
+  },
+  "tool_calls": [],
+  "model_id": "authored-reference",
+  "provenance": "authored-reference",
+  "usage": {}
+}
