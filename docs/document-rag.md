@@ -26,7 +26,8 @@ worker → documents.run_extraction
   │  PDF text layer (pypdf) per page; a page with <20 chars of text goes to OCR
   │  images → OCR (replay: evals/recordings/ocr/{sha}.json; live: vision model)
   │  chunk on blank lines/lines (≤280 chars), char offsets kept
-  │  document_passages: page, index, offsets, text, sha256(text), embedding, tsvector (generated)
+  │  document_passages: page, index, offsets, text, sha256(text),
+  │                     embedding vector(256) + embedder name, tsvector (generated)
   │  status succeeded | failed(reason); never "succeeded" with zero passages
   ▼
 comms.start_review_when_documents_ready → response reviewer (prompt v1-docs), once per reply
@@ -59,10 +60,30 @@ _store_document_findings → record_finding via the command gateway
 
 ## Retrieval
 
-Hybrid by default: Postgres full-text search (`websearch_to_tsquery` over the content words,
-`ts_rank_cd`) fused by reciprocal rank (k = 60) with cosine similarity from a deterministic
-hashing embedder (words + character 4-grams, 256 dimensions, `hash-ngram-v1`). Search reports
-one of four statuses:
+Hybrid by default. One SQL query, scoped to the case and its current versions, computes both
+rankings, which are then fused by reciprocal rank (k = 60):
+
+- **Keyword:** Postgres full-text search, `websearch_to_tsquery` over the content words,
+  ranked by `ts_rank_cd` (GIN index on a generated `tsvector`).
+- **Semantic:** pgvector cosine distance (`embedding <=> query`, HNSW index with
+  `vector_cosine_ops`) over passage embeddings. Only rows written by the same embedder as the
+  query are compared, and a passage with no keyword match counts only above the embedder's
+  `min_similarity`.
+
+**Embedder.** The default is WordLlama `l2_supercat`, 256 dimensions (`VERA_EMBEDDER=wordllama`).
+It is a learned model: static token embeddings distilled from an LLM's embedding table,
+average-pooled and normalized. The MIT-licensed weights (16 MB) ship inside the `wordllama`
+wheel and load with downloads disabled. So the model runs on CPU in milliseconds, needs no
+network or key, and is deterministic. CI, replay and production all use the same model.
+`VERA_EMBEDDER=hash` selects the earlier feature-hashing embedder (`hash-ngram-v1`), kept as a
+measured lexical comparison.
+
+Why not a transformer embedder (for example bge or e5)? It would likely do better on paraphrase,
+but its weights come from Hugging Face, which this build environment can't reach. Any
+model can replace WordLlama by implementing `Embedder` (`name`, `dim`, `min_similarity`,
+`embed`). A different dimension needs its own migration for the `vector(n)` column.
+
+Search reports one of four statuses:
 
 - `ok`: at least one passage shares at least half of the question's content words.
 - `weak_match`: there are hits, but none reaches that bar. The passages are returned with a
@@ -73,12 +94,13 @@ one of four statuses:
 
 Scores are rank-fusion values, labeled "not a probability". The UI shows no confidence numbers.
 
-**Why there is no pgvector.** The Postgres here doesn't ship it. Search is always scoped to one
-case, which holds a handful of documents and tens of passages, so cosine over that set in
-Python takes milliseconds (p95 under 10 ms below). Embeddings are stored as `real[]` with the
-embedder name, and `Embedder` is a protocol. If a learned embedding model or cross-case search
-is ever needed, moving that column to `vector` with an index is a contained, additive
-migration. Nothing today requires it.
+**Why pgvector.** Similarity runs in Postgres, next to the full-text rank and the case filter,
+instead of loading every passage's vector into Python. Migration 0022 converts the column from
+`real[]` (0021, same unreleased branch) to `vector(256)` and adds the HNSW index. An honest
+caveat: retrieval is always filtered to one case, which holds tens of passages, so the planner
+mostly scans that case's rows exactly, and the HNSW index will only matter if search ever spans
+cases. pgvector 0.6+ is required. CI and docker-compose use `pgvector/pgvector:pg16`, and
+`infra/dev-db.sh` creates the extension (install `postgresql-16-pgvector`).
 
 ## Results (`uv run python -m evals.rag_eval`)
 
@@ -86,29 +108,48 @@ migration. Nothing today requires it.
 18 answerable and 6 unanswerable questions, run through the real upload, extraction and search.
 Full output: [`artifacts/rag-eval.md`](../artifacts/rag-eval.md).
 
-| Metric | Hybrid (default) | Keyword only (baseline) |
-|---|---|---|
-| Recall@1 | 0.833 | 0.889 |
-| Recall@3 / @5 | 1.0 / 1.0 | 1.0 / 1.0 |
-| MRR | 0.907 | 0.944 |
-| Answer support@3 (gold fact text in top 3) | 0.944 | 0.944 |
-| Citation correctness (provenance re-checked in DB) | 1.0 | 1.0 |
-| Unanswerable not reported `ok` | 6/6 | 6/6 |
-| Answerable not reported `ok` (flagged `weak_match`) | 2/18 | 2/18 |
-| Search latency p50 / p95 (this machine) | ~3.6 / ~9 ms | ~3.6 / ~5 ms |
+| Metric | Hybrid, WordLlama (default) | Hybrid, hashing | Keyword only (baseline) |
+|---|---|---|---|
+| Recall@1 | 0.778 | 0.833 | 0.889 |
+| Recall@3 / @5 | 1.0 / 1.0 | 1.0 / 1.0 | 1.0 / 1.0 |
+| MRR | 0.889 | 0.907 | 0.944 |
+| Answer support@3 (gold fact text in top 3) | **1.0** | 0.944 | 0.944 |
+| Citation correctness (provenance re-checked in DB) | 1.0 | 1.0 | 1.0 |
+| Unanswerable not reported `ok` | 6/6 | 6/6 | 6/6 |
+| Answerable not reported `ok` (flagged `weak_match`) | 2/18 | 2/18 | 2/18 |
+| Search latency p50 / p95 (this machine) | ~4.8 / ~5.9 ms | ~3.9 / ~4.5 ms | ~4.5 / ~5.5 ms |
 
-Pipeline: 10/10 extractions succeeded, 12 passages; extraction p50/p95 1 / 70 ms; indexing
-2 / 5 ms.
+**Vocabulary-gap subset.** These are 18 rewordings, one per answerable question, that share no
+content-word stem with any passage of their gold documents. The eval enforces this rule with
+Postgres full-text matching and fails if a rewording breaks it. The rewordings were written
+before any embedder was scored on them, and four were edited only to remove a word that broke
+the rule.
 
-**Reading this honestly.** On this set, hybrid ranking does not beat the keyword baseline. It is
-slightly worse at rank 1, because two queries swap their top two results. The hashing embedder
-is lexical: it tolerates spelling and word-form variation, but it doesn't understand paraphrase.
-Before the abstention rule, 3 of the 6 unanswerable questions returned `ok` on shared words
-("date of birth", "social security number", "tip amount"). The `weak_match` status fixes that,
-at the cost of flagging 2 answerable questions ("tracking number for the shipment", "delivery
-signature confirmation"). Their gold passage is still returned at rank 1 or 2. The set is small
-and was written by the same author as the code, so treat these numbers as regression gates, not
-as estimates of real-world quality. `tests/evals/test_rag_eval.py` asserts them.
+| Rewordings (18) | Hybrid, WordLlama | Hybrid, hashing | Keyword only |
+|---|---|---|---|
+| Recall@3 / @5 | **0.222 / 0.222** | 0.0 / 0.0 | 0.0 / 0.0 (by construction) |
+| MRR | 0.139 | 0.0 | 0.0 |
+| Reported `ok` | 0/18 | 0/18 | 0/18 |
+
+Pipeline: 10/10 extractions succeeded, 12 passages. Extraction p50/p95: 1 / 66 ms. Indexing
+p50/p95: 2 / 306 ms. The p95 is the embedding model's one-time load in a fresh process.
+
+**Reading this honestly.**
+
+- **Where the learned embedder helps.** It is the only configuration that reaches answers
+  sharing no words with the question, and it puts every answer fact in the top 3 on the main
+  set.
+- **How much it helps.** It is a small static-word model: 4 of 18 rewordings, not most.
+- **What it costs.** Rank-1 precision on the main set drops (0.778 vs 0.889 for keyword),
+  because fusion lets a semantic neighbor outrank the exact match.
+- **Abstention is conservative.** The `weak_match` rule counts shared words, so every
+  rewording is reported as unanswered, even when the right passage is in the results. The
+  model is told to read the passages and decide, and its citations are still checked.
+- **Thresholds were not tuned.** Neither `min_similarity` nor the fusion was fitted to these
+  results.
+- **Scale and authorship.** The set is small and was written by the same author as the code.
+  Treat these numbers as regression gates (`tests/evals/test_rag_eval.py`), not as estimates of
+  real-world quality.
 
 ## Operations
 
@@ -124,6 +165,7 @@ no tables and no endpoint.
 |---|---|---|
 | `VERA_DOCUMENT_ROOT` | `var/documents` | originals; mount durable, access-restricted storage in a deployment |
 | `VERA_VISION_MODEL_ID` | `meta/llama-3.2-11b-vision-instruct` | live OCR only, via `VERA_BASE_URL` with `NVIDIA_API_KEY` |
+| `VERA_EMBEDDER` | `wordllama` | `hash` for the lexical comparison embedder; existing passages keep the embedder they were written with |
 | `VERA_EXECUTION_MODE` | `replay` | replay OCR and model recordings; no key or network needed |
 
 Failed extractions keep their reason (`ocr_unavailable`, `no_text`, `unreadable`, `encrypted`,
@@ -154,8 +196,12 @@ unreadable file therefore can't block the case forever.
   eval uses replayed transcriptions written by hand. OCR quality on real scans is unmeasured.
 - The reviewer's document behavior is checked against one hand-written replay recording (plus
   stubbed misbehaving models). No live-model evaluation of document reasoning was run.
-- The embedder is a deterministic hashing model, chosen so CI is reproducible without a paid
-  API. It adds no measurable benefit over keyword search on the current set.
+- **The embedder is weak on paraphrase.** WordLlama is a static-word model. It finds 4 of 18
+  vocabulary-gap rewordings and costs some rank-1 precision. A transformer embedder is the next
+  step, but this environment can't download its weights.
+- **Old passages are not re-embedded.** Changing `VERA_EMBEDDER` leaves existing passages in
+  their old vector space. They still match by keyword, but they get no semantic score until a
+  reindex. No reindex command exists yet.
 - Fact hints compare simple "Qty"/"Total" patterns with the purchase order, delivery record and
   charge. Other layouts are left to the model, and its claims are still checked by citation.
 - Originals live on the local filesystem behind a `DocumentStore` protocol. A production

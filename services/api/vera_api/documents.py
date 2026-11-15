@@ -520,7 +520,7 @@ def run_extraction(session: Session, attachment_id: int, parser_version: str) ->
     ).one()
     session.execute(delete(DocumentPassage).where(DocumentPassage.extraction_id == ext.id))
     n = 0
-    emb = retrieval.EMBEDDER
+    emb = retrieval.default_embedder()
     for page in pages:
         for idx, (a, b, text_) in enumerate(chunk(page)):
             session.add(

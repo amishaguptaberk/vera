@@ -727,3 +727,29 @@ def test_pipeline_metrics_summarize_extractions_and_tool_calls_without_text(worl
     assert m["retrieval"]["tool_calls"] >= 1  # the reviewer searched
     assert m["retrieval"]["latency_ms_p50"] is not None
     assert "Northstar" not in json.dumps(m) and "Qty" not in json.dumps(m)
+
+
+def test_passage_vectors_are_pgvector_with_an_hnsw_index_and_record_their_embedder(
+    world: World,
+) -> None:
+    reply_with_documents(world)
+    assert q(
+        world,
+        "select format_type(atttypid, atttypmod) from pg_attribute "
+        "where attrelid = 'document_passages'::regclass and attname = 'embedding'",
+    ) == [("vector(256)",)]
+    assert q(
+        world,
+        "select indexdef like '%hnsw (embedding vector_cosine_ops)%' from pg_indexes "
+        "where indexname = 'document_passages_embedding_hnsw'",
+    ) == [(True,)]
+    assert q(world, "select distinct embedder from document_passages") == [
+        ("wordllama-l2-supercat-256",)
+    ]
+    # similarity is computed by Postgres: the nearest passage to a stored vector is itself
+    pid, nearest = q(
+        world,
+        "select a.id, (select b.id from document_passages b "
+        "order by b.embedding <=> a.embedding limit 1) from document_passages a limit 1",
+    )[0]
+    assert pid == nearest

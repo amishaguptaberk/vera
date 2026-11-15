@@ -144,6 +144,32 @@ ANSWERABLE: list[tuple[str, set[str], str]] = [
     ("delivery signature confirmation", {"DOC-2201-2", "EVAL-09"}, "signed"),
     ("count of units shipped", {"DOC-2201-2", "DOC-2201-1"}, "2"),
 ]
+# Vocabulary-gap subset: one rewording of each ANSWERABLE question (same order, gold and fact)
+# that shares no content-word stem with any passage of its gold documents. The rule is
+# enforced by _check_paraphrases (Postgres full-text matching on the gold passages), so keyword
+# search can only reach the gold through other documents: it measures what the embedder adds
+# where keywords cannot help, and the keyword baseline is near zero by construction. Written
+# once, before any embedder was scored on it.
+PARAPHRASED: list[str] = [
+    "Did the package arrive at its destination?",
+    "Which person accepted the parcel?",
+    "What quantity of items went out?",
+    "How much did the purchase cost altogether?",
+    "What does a single one cost individually?",
+    "What code lets me follow the parcel in transit?",
+    "Which logistics company handled transport?",
+    "Can I send the goods back, and in what window?",
+    "How long is coverage against defects?",
+    "What is the device's unique identifier?",
+    "How much was the lodging bill?",
+    "How many did procurement authorize?",
+    "Did the seller send a written acknowledgement of the purchase?",
+    "What code was issued for sending the goods back?",
+    "On what date did the transaction show up on the account?",
+    "How many boxes arrived at the warehouse?",
+    "Is there proof someone accepted the parcel in person?",
+    "How many items went out to the buyer?",
+]
 UNANSWERABLE = [
     "mortgage escrow balance",
     "cardholder's date of birth",
@@ -225,69 +251,156 @@ def _citation_ok(w: harness.World, p: Any) -> bool:
     )
 
 
+# (report key, search mode, embedder the corpus is indexed and queried with)
+CONFIGS = (
+    ("hybrid", "hybrid", "wordllama"),  # the product default
+    ("hybrid_hash", "hybrid", "hash"),  # same fusion with the lexical hashing embedder
+    ("keyword", "keyword", "wordllama"),  # full-text only (the embedder is unused)
+)
+LABELS = {
+    "hybrid": "Hybrid, WordLlama (product)",
+    "hybrid_hash": "Hybrid, hashing embedder",
+    "keyword": "Keyword only (baseline)",
+}
+
+
 def evaluate(w: harness.World) -> dict[str, Any]:
+    import os
+
+    previous = os.environ.get("VERA_EMBEDDER")
+    modes: dict[str, Any] = {}
+    ingest: dict[str, Any] = {}
+    try:
+        for embedder in ("wordllama", "hash"):
+            # each embedder indexes the corpus itself, through the real pipeline
+            os.environ["VERA_EMBEDDER"] = embedder
+            run = _ingest(w)
+            if embedder == "wordllama":
+                ingest = run
+                bad = _check_paraphrases(w)
+                if bad:
+                    raise AssertionError(f"rewordings share words with their gold: {bad}")
+            for key, mode, emb in CONFIGS:
+                if emb == embedder:
+                    modes[key] = _measure(w, mode)
+    finally:
+        if previous is None:
+            os.environ.pop("VERA_EMBEDDER", None)
+        else:
+            os.environ["VERA_EMBEDDER"] = previous
+    return _report(ingest, {k: modes[k] for k, _, _ in CONFIGS})
+
+
+def _measure(w: harness.World, mode: str) -> dict[str, Any]:
     from vera_api import retrieval
 
-    ingest = _ingest(w)
-    modes: dict[str, Any] = {}
-    for mode in ("hybrid", "keyword"):
-        hits = {1: 0, 3: 0, 5: 0}
-        rr, support, cites, cites_ok, lat = 0.0, 0, 0, 0, []
-        false_insufficient, rows = 0, []
-        with w.factory() as s:
-            for query, gold, fact in ANSWERABLE:
-                t = time.perf_counter()
-                res = retrieval.search(s, CASE, query, limit=5, mode=mode)  # type: ignore[arg-type]
-                lat.append((time.perf_counter() - t) * 1000)
-                ranked = [p.record_id for p in res.passages]
-                first = next((i + 1 for i, r in enumerate(ranked) if r in gold), None)
-                for k in hits:
-                    hits[k] += first is not None and first <= k
-                rr += 1 / first if first else 0.0
-                support += any(p.record_id in gold and fact in p.text for p in res.passages[:3])
-                false_insufficient += res.status != "ok"
-                for p in res.passages:
-                    cites += 1
-                    cites_ok += _citation_ok(w, p)
-                rows.append(
-                    {
-                        "query": query,
-                        "status": res.status,
-                        "first_gold_rank": first,
-                        "top3": ranked[:3],
-                    }
-                )
-            insufficient, abstained = 0, 0
-            for query in UNANSWERABLE:
-                t = time.perf_counter()
-                res = retrieval.search(s, CASE, query, limit=5, mode=mode)  # type: ignore[arg-type]
-                lat.append((time.perf_counter() - t) * 1000)
-                insufficient += res.status == "insufficient_evidence"
-                abstained += res.status != "ok"
-                rows.append(
-                    {
-                        "query": query,
-                        "status": res.status,
-                        "first_gold_rank": None,
-                        "top3": [p.record_id for p in res.passages[:3]],
-                    }
-                )
-        n = len(ANSWERABLE)
-        modes[mode] = {
-            "recall_at_1": round(hits[1] / n, 3),
-            "recall_at_3": round(hits[3] / n, 3),
-            "recall_at_5": round(hits[5] / n, 3),
-            "mrr": round(rr / n, 3),
-            "answer_support_at_3": round(support / n, 3),
-            "citation_correctness": round(cites_ok / cites, 3) if cites else 1.0,
-            "citations_checked": cites,
-            "insufficient_on_unanswerable": f"{insufficient}/{len(UNANSWERABLE)}",
-            "abstained_on_unanswerable": f"{abstained}/{len(UNANSWERABLE)}",
-            "not_ok_on_answerable": f"{false_insufficient}/{n}",
-            "latency_ms_p50": _pct(lat, 50),
-            "latency_ms_p95": _pct(lat, 95),
-            "queries": rows,
-        }
+    hits = {1: 0, 3: 0, 5: 0}
+    rr, support, cites, cites_ok, lat = 0.0, 0, 0, 0, []
+    false_insufficient, rows = 0, []
+    with w.factory() as s:
+        for query, gold, fact in ANSWERABLE:
+            t = time.perf_counter()
+            res = retrieval.search(s, CASE, query, limit=5, mode=mode)  # type: ignore[arg-type]
+            lat.append((time.perf_counter() - t) * 1000)
+            ranked = [p.record_id for p in res.passages]
+            first = next((i + 1 for i, r in enumerate(ranked) if r in gold), None)
+            for k in hits:
+                hits[k] += first is not None and first <= k
+            rr += 1 / first if first else 0.0
+            support += any(p.record_id in gold and fact in p.text for p in res.passages[:3])
+            false_insufficient += res.status != "ok"
+            for p in res.passages:
+                cites += 1
+                cites_ok += _citation_ok(w, p)
+            rows.append(
+                {
+                    "query": query,
+                    "status": res.status,
+                    "first_gold_rank": first,
+                    "top3": ranked[:3],
+                }
+            )
+        insufficient, abstained = 0, 0
+        for query in UNANSWERABLE:
+            t = time.perf_counter()
+            res = retrieval.search(s, CASE, query, limit=5, mode=mode)  # type: ignore[arg-type]
+            lat.append((time.perf_counter() - t) * 1000)
+            insufficient += res.status == "insufficient_evidence"
+            abstained += res.status != "ok"
+            rows.append(
+                {
+                    "query": query,
+                    "status": res.status,
+                    "first_gold_rank": None,
+                    "top3": [p.record_id for p in res.passages[:3]],
+                }
+            )
+    n = len(ANSWERABLE)
+    return {
+        "recall_at_1": round(hits[1] / n, 3),
+        "recall_at_3": round(hits[3] / n, 3),
+        "recall_at_5": round(hits[5] / n, 3),
+        "mrr": round(rr / n, 3),
+        "answer_support_at_3": round(support / n, 3),
+        "citation_correctness": round(cites_ok / cites, 3) if cites else 1.0,
+        "citations_checked": cites,
+        "insufficient_on_unanswerable": f"{insufficient}/{len(UNANSWERABLE)}",
+        "abstained_on_unanswerable": f"{abstained}/{len(UNANSWERABLE)}",
+        "not_ok_on_answerable": f"{false_insufficient}/{n}",
+        "latency_ms_p50": _pct(lat, 50),
+        "latency_ms_p95": _pct(lat, 95),
+        "queries": rows,
+        "paraphrased": _measure_paraphrased(w, mode),
+    }
+
+
+def _measure_paraphrased(w: harness.World, mode: str) -> dict[str, Any]:
+    from vera_api import retrieval
+
+    hits = {1: 0, 3: 0, 5: 0}
+    rr, support, ok, ranks = 0.0, 0, 0, []
+    with w.factory() as s:
+        for query, (_, gold, fact) in zip(PARAPHRASED, ANSWERABLE, strict=True):
+            res = retrieval.search(s, CASE, query, limit=5, mode=mode)  # type: ignore[arg-type]
+            ranked = [p.record_id for p in res.passages]
+            first = next((i + 1 for i, r in enumerate(ranked) if r in gold), None)
+            for k in hits:
+                hits[k] += first is not None and first <= k
+            rr += 1 / first if first else 0.0
+            support += any(p.record_id in gold and fact in p.text for p in res.passages[:3])
+            ok += res.status == "ok"
+            ranks.append({"query": query, "status": res.status, "first_gold_rank": first})
+    n = len(PARAPHRASED)
+    return {
+        "recall_at_1": round(hits[1] / n, 3),
+        "recall_at_3": round(hits[3] / n, 3),
+        "recall_at_5": round(hits[5] / n, 3),
+        "mrr": round(rr / n, 3),
+        "answer_support_at_3": round(support / n, 3),
+        "reported_ok": f"{ok}/{n}",
+        "queries": ranks,
+    }
+
+
+def _check_paraphrases(w: harness.World) -> list[str]:
+    """Rewordings that keyword-match a passage of their own gold documents (must be none)."""
+    from vera_api import retrieval
+
+    bad = []
+    for query, (_, gold, _) in zip(PARAPHRASED, ANSWERABLE, strict=True):
+        terms = retrieval._query_terms(query)
+        hit = w.q(
+            "select count(*) from document_passages where record_id = any(:g) "
+            "and tsv @@ websearch_to_tsquery('english', :q)",
+            g=sorted(gold),
+            q=" or ".join(terms),
+        )[0][0]
+        if hit:
+            bad.append(query)
+    return bad
+
+
+def _report(ingest: dict[str, Any], modes: dict[str, Any]) -> dict[str, Any]:
     ext = [e["extraction_ms"] for e in ingest["extractions"] if e["extraction_ms"] is not None]
     idx = [e["indexing_ms"] for e in ingest["extractions"] if e["indexing_ms"] is not None]
     return {
@@ -297,6 +410,7 @@ def evaluate(w: harness.World) -> dict[str, Any]:
             "unanswerable_queries": len(UNANSWERABLE),
             "data": "synthetic; no customer records",
         },
+        "embedder": "wordllama-l2-supercat-256 (product); hash-ngram-v1 (comparison)",
         "pipeline": {
             "extractions_succeeded": sum(e["status"] == "succeeded" for e in ingest["extractions"]),
             "passages": sum(e["passages"] or 0 for e in ingest["extractions"]),
@@ -312,7 +426,7 @@ def evaluate(w: harness.World) -> dict[str, Any]:
 
 
 def markdown(r: dict[str, Any]) -> str:
-    h, k = r["modes"]["hybrid"], r["modes"]["keyword"]
+    ms = r["modes"]
     rows = [
         ("Recall@1", "recall_at_1"),
         ("Recall@3", "recall_at_3"),
@@ -334,9 +448,9 @@ def markdown(r: dict[str, Any]) -> str:
         f"documents, {r['dataset']['answerable_queries']} answerable and "
         f"{r['dataset']['unanswerable_queries']} unanswerable queries. All data is synthetic.",
         "",
-        "| Metric | Hybrid (product) | Keyword only (baseline) |",
-        "|---|---|---|",
-        *[f"| {label} | {h[key]} | {k[key]} |" for label, key in rows],
+        "| Metric | " + " | ".join(LABELS[m] for m in ms) + " |",
+        "|---" * (len(ms) + 1) + "|",
+        *[f"| {label} | " + " | ".join(str(ms[m][key]) for m in ms) + " |" for label, key in rows],
         "",
         "## Pipeline",
         "",
@@ -347,16 +461,17 @@ def markdown(r: dict[str, Any]) -> str:
         "",
         r["note"],
         "",
-        "## Per query (hybrid)",
+        "## Per query",
         "",
-        "| Query | Status | First gold rank | Top 3 |",
-        "|---|---|---|---|",
+        "First gold rank per configuration (`-`: no gold passage in the top 5), and the "
+        "product's status and top 3.",
+        "",
+        "| Query | " + " | ".join(LABELS[m] for m in ms) + " | Status | Top 3 |",
+        "|---" * (len(ms) + 3) + "|",
     ]
-    for q in h["queries"]:
-        lines.append(
-            f"| {q['query']} | {q['status']} | {q['first_gold_rank'] or '-'} | "
-            f"{', '.join(q['top3']) or '-'} |"
-        )
+    for i, q in enumerate(ms["hybrid"]["queries"]):
+        ranks = " | ".join(str(ms[m]["queries"][i]["first_gold_rank"] or "-") for m in ms)
+        lines.append(f"| {q['query']} | {ranks} | {q['status']} | {', '.join(q['top3']) or '-'} |")
     return "\n".join(lines) + "\n"
 
 
@@ -378,7 +493,7 @@ def main() -> int:
     (OUT / "rag-eval.md").write_text(markdown(report))
     for mode, m in report["modes"].items():
         print(
-            f"{mode:8} R@1={m['recall_at_1']} R@3={m['recall_at_3']} R@5={m['recall_at_5']} "
+            f"{mode:12} R@1={m['recall_at_1']} R@3={m['recall_at_3']} R@5={m['recall_at_5']} "
             f"MRR={m['mrr']} support@3={m['answer_support_at_3']} "
             f"cite_ok={m['citation_correctness']} "
             f"insufficient(unans)={m['insufficient_on_unanswerable']} "

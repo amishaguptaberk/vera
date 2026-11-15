@@ -77,3 +77,34 @@ def test_document_facts_read_quantities_and_amounts_one_line_at_a_time() -> None
 
 def test_query_terms_drop_stopwords_and_single_letters() -> None:
     assert retrieval._query_terms("What is the a total of R. charges?") == ["total", "charges"]
+
+
+def test_wordllama_loads_from_the_wheel_offline_and_is_deterministic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # any network attempt would go to an unreachable proxy and fail the load
+    for var in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        monkeypatch.setenv(var, "http://127.0.0.1:9")
+    retrieval._LOADED.pop("wordllama", None)
+    e = retrieval.embedder_named("wordllama")
+    a = e.embed("when did the package arrive")
+    assert a == e.embed("when did the package arrive") and len(a) == e.dim == 256
+    assert abs(sum(v * v for v in a) - 1.0) < 1e-4  # normalized: inner product is cosine
+
+
+def test_wordllama_relates_paraphrases_the_hashing_embedder_cannot() -> None:
+    q, near, far = (
+        "when did the package arrive",
+        "Delivered Nov 8, signed by R. Alvarez at dock 3",
+        "Card statement interest rate 24.99%",
+    )
+    wl = retrieval.embedder_named("wordllama")
+    sim = retrieval.cosine
+    assert sim(wl.embed(q), wl.embed(near)) >= wl.min_similarity > sim(wl.embed(q), wl.embed(far))
+    h = retrieval.embedder_named("hash")
+    assert sim(h.embed(q), h.embed(near)) < h.min_similarity  # no shared words, no signal
+
+
+def test_an_unknown_embedder_is_refused() -> None:
+    with pytest.raises(ValueError):
+        retrieval.embedder_named("nope")

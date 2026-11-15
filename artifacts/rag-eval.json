@@ -5,16 +5,355 @@
     "unanswerable_queries": 6,
     "data": "synthetic; no customer records"
   },
+  "embedder": "wordllama-l2-supercat-256 (product); hash-ngram-v1 (comparison)",
   "pipeline": {
     "extractions_succeeded": 10,
     "passages": 12,
     "extraction_ms_p50": 1.0,
-    "extraction_ms_p95": 70.0,
+    "extraction_ms_p95": 66.0,
     "indexing_ms_p50": 2.0,
-    "indexing_ms_p95": 5.0
+    "indexing_ms_p95": 306.0
   },
   "modes": {
     "hybrid": {
+      "recall_at_1": 0.778,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 0.889,
+      "answer_support_at_3": 1.0,
+      "citation_correctness": 1.0,
+      "citations_checked": 75,
+      "insufficient_on_unanswerable": "3/6",
+      "abstained_on_unanswerable": "6/6",
+      "not_ok_on_answerable": "2/18",
+      "latency_ms_p50": 4.836,
+      "latency_ms_p95": 5.901,
+      "queries": [
+        {
+          "query": "Was the order delivered to the cardholder?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "Who signed for the delivery?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-09",
+            "DOC-2201-1"
+          ]
+        },
+        {
+          "query": "How many pumps were shipped?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "What was the total amount charged for the pumps?",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-08",
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "unit price of the transfer pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-08",
+            "DOC-2201-1"
+          ]
+        },
+        {
+          "query": "tracking number for the shipment",
+          "status": "weak_match",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "which carrier shipped the order",
+          "status": "ok",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "return policy for the equipment",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-07",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "how long is the warranty",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "serial number of the pump",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-05",
+            "DOC-2201-0",
+            "EVAL-08"
+          ]
+        },
+        {
+          "query": "cost of the hotel stay",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "approved quantity on the purchase order",
+          "status": "ok",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "EVAL-08",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "did the merchant confirm the order by email",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "EVAL-09"
+          ]
+        },
+        {
+          "query": "RMA number for the return",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-07",
+            "DOC-2201-0",
+            "EVAL-05"
+          ]
+        },
+        {
+          "query": "when did the charge post to the card",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "EVAL-10",
+            "DOC-2201-0",
+            "EVAL-06"
+          ]
+        },
+        {
+          "query": "crates received at the loading dock",
+          "status": "ok",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-2",
+            "EVAL-09",
+            "DOC-2201-1"
+          ]
+        },
+        {
+          "query": "delivery signature confirmation",
+          "status": "weak_match",
+          "first_gold_rank": 2,
+          "top3": [
+            "DOC-2201-1",
+            "DOC-2201-2",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "count of units shipped",
+          "status": "ok",
+          "first_gold_rank": 1,
+          "top3": [
+            "DOC-2201-2",
+            "DOC-2201-1",
+            "DOC-2201-0"
+          ]
+        },
+        {
+          "query": "mortgage escrow balance",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "cardholder's date of birth",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "DOC-2201-0",
+            "EVAL-10",
+            "DOC-2201-2"
+          ]
+        },
+        {
+          "query": "airline baggage fee",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "employee social security number",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-05",
+            "EVAL-07"
+          ]
+        },
+        {
+          "query": "interest rate on the loan",
+          "status": "insufficient_evidence",
+          "first_gold_rank": null,
+          "top3": []
+        },
+        {
+          "query": "restaurant tip amount",
+          "status": "weak_match",
+          "first_gold_rank": null,
+          "top3": [
+            "EVAL-08"
+          ]
+        }
+      ],
+      "paraphrased": {
+        "recall_at_1": 0.056,
+        "recall_at_3": 0.222,
+        "recall_at_5": 0.222,
+        "mrr": 0.139,
+        "answer_support_at_3": 0.222,
+        "reported_ok": "0/18",
+        "queries": [
+          {
+            "query": "Did the package arrive at its destination?",
+            "status": "weak_match",
+            "first_gold_rank": 2
+          },
+          {
+            "query": "Which person accepted the parcel?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What quantity of items went out?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much did the purchase cost altogether?",
+            "status": "weak_match",
+            "first_gold_rank": 1
+          },
+          {
+            "query": "What does a single one cost individually?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code lets me follow the parcel in transit?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Which logistics company handled transport?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Can I send the goods back, and in what window?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How long is coverage against defects?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What is the device's unique identifier?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much was the lodging bill?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many did procurement authorize?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Did the seller send a written acknowledgement of the purchase?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code was issued for sending the goods back?",
+            "status": "weak_match",
+            "first_gold_rank": 2
+          },
+          {
+            "query": "On what date did the transaction show up on the account?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many boxes arrived at the warehouse?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Is there proof someone accepted the parcel in person?",
+            "status": "weak_match",
+            "first_gold_rank": 2
+          },
+          {
+            "query": "How many items went out to the buyer?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          }
+        ]
+      }
+    },
+    "hybrid_hash": {
       "recall_at_1": 0.833,
       "recall_at_3": 1.0,
       "recall_at_5": 1.0,
@@ -25,8 +364,8 @@
       "insufficient_on_unanswerable": "3/6",
       "abstained_on_unanswerable": "6/6",
       "not_ok_on_answerable": "2/18",
-      "latency_ms_p50": 3.622,
-      "latency_ms_p95": 9.229,
+      "latency_ms_p50": 3.908,
+      "latency_ms_p95": 4.496,
       "queries": [
         {
           "query": "Was the order delivered to the cardholder?",
@@ -246,7 +585,107 @@
             "EVAL-08"
           ]
         }
-      ]
+      ],
+      "paraphrased": {
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "mrr": 0.0,
+        "answer_support_at_3": 0.0,
+        "reported_ok": "0/18",
+        "queries": [
+          {
+            "query": "Did the package arrive at its destination?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Which person accepted the parcel?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What quantity of items went out?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much did the purchase cost altogether?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What does a single one cost individually?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code lets me follow the parcel in transit?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Which logistics company handled transport?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Can I send the goods back, and in what window?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How long is coverage against defects?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What is the device's unique identifier?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much was the lodging bill?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many did procurement authorize?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Did the seller send a written acknowledgement of the purchase?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code was issued for sending the goods back?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "On what date did the transaction show up on the account?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many boxes arrived at the warehouse?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Is there proof someone accepted the parcel in person?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many items went out to the buyer?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          }
+        ]
+      }
     },
     "keyword": {
       "recall_at_1": 0.889,
@@ -259,8 +698,8 @@
       "insufficient_on_unanswerable": "3/6",
       "abstained_on_unanswerable": "6/6",
       "not_ok_on_answerable": "2/18",
-      "latency_ms_p50": 3.575,
-      "latency_ms_p95": 4.896,
+      "latency_ms_p50": 4.515,
+      "latency_ms_p95": 5.531,
       "queries": [
         {
           "query": "Was the order delivered to the cardholder?",
@@ -480,7 +919,107 @@
             "EVAL-08"
           ]
         }
-      ]
+      ],
+      "paraphrased": {
+        "recall_at_1": 0.0,
+        "recall_at_3": 0.0,
+        "recall_at_5": 0.0,
+        "mrr": 0.0,
+        "answer_support_at_3": 0.0,
+        "reported_ok": "0/18",
+        "queries": [
+          {
+            "query": "Did the package arrive at its destination?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Which person accepted the parcel?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What quantity of items went out?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much did the purchase cost altogether?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What does a single one cost individually?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code lets me follow the parcel in transit?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Which logistics company handled transport?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Can I send the goods back, and in what window?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How long is coverage against defects?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What is the device's unique identifier?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How much was the lodging bill?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many did procurement authorize?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Did the seller send a written acknowledgement of the purchase?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "What code was issued for sending the goods back?",
+            "status": "insufficient_evidence",
+            "first_gold_rank": null
+          },
+          {
+            "query": "On what date did the transaction show up on the account?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many boxes arrived at the warehouse?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "Is there proof someone accepted the parcel in person?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          },
+          {
+            "query": "How many items went out to the buyer?",
+            "status": "weak_match",
+            "first_gold_rank": null
+          }
+        ]
+      }
     }
   },
   "note": "Latencies are wall-clock on this machine (in-process, local Postgres) and vary by environment; quality metrics are deterministic."

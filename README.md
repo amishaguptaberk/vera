@@ -77,7 +77,7 @@ Specialists call `meta/llama-3.3-70b-instruct` through NVIDIA's OpenAI-compatibl
 
 - Python 3.12 with [uv](https://docs.astral.sh/uv/)
 - Node 22
-- PostgreSQL 16
+- PostgreSQL 16 with [pgvector](https://github.com/pgvector/pgvector) 0.6+ (`apt-get install postgresql-16-pgvector`; the Docker setup uses `pgvector/pgvector:pg16`)
 
 ### Run the demo
 

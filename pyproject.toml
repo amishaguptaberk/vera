@@ -10,11 +10,13 @@ dependencies = [
     "httpx>=0.28.1",
     "langgraph>=1.2.20",
     "langgraph-checkpoint-postgres>=3.2.0",
+    "pgvector>=0.3",
     "psycopg[binary]>=3.3",
     "pydantic>=2.14",
     "pypdf>=5.1",
     "sqlalchemy>=2.1",
     "uvicorn>=0.54",
+    "wordllama>=0.4",
 ]
 
 [dependency-groups]
@@ -47,6 +49,11 @@ strict = true
 mypy_path = "packages/domain:services/api"
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# untyped third-party packages: wordllama (bundled embedding model), pgvector's SQLAlchemy type
+module = ["wordllama", "wordllama.*", "pgvector", "pgvector.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

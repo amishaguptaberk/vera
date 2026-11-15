@@ -35,7 +35,7 @@ def test_every_document_is_extracted_and_indexed(report: dict[str, Any]) -> None
     assert p["passages"] >= report["dataset"]["documents"]
 
 
-@pytest.mark.parametrize("mode", ["hybrid", "keyword"])
+@pytest.mark.parametrize("mode", ["hybrid", "hybrid_hash", "keyword"])
 def test_recall_support_and_citations(report: dict[str, Any], mode: str) -> None:
     m = report["modes"][mode]
     assert m["recall_at_3"] >= 0.95
@@ -49,6 +49,19 @@ def test_hybrid_is_not_worse_than_the_keyword_baseline_at_k3(report: dict[str, A
     h, k = report["modes"]["hybrid"], report["modes"]["keyword"]
     assert h["recall_at_3"] >= k["recall_at_3"]
     assert h["answer_support_at_3"] >= k["answer_support_at_3"]
+    # Not asserted, because it is not true today: hybrid is behind keyword at rank 1 on this
+    # set (see docs/document-rag.md).
+
+
+def test_the_embedder_finds_answers_that_share_no_words_with_the_question(
+    report: dict[str, Any],
+) -> None:
+    """Vocabulary-gap rewordings: keyword search cannot reach the gold by construction; the
+    learned embedder reaches some of it, the lexical hashing embedder none."""
+    para = {m: report["modes"][m]["paraphrased"] for m in report["modes"]}
+    assert para["keyword"]["recall_at_5"] == 0.0
+    assert para["hybrid"]["recall_at_3"] >= 0.2
+    assert para["hybrid"]["recall_at_3"] > para["hybrid_hash"]["recall_at_3"]
 
 
 def test_unanswerable_questions_are_never_reported_as_answered(report: dict[str, Any]) -> None:

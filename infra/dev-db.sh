@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Local Postgres 16 for environments without Docker.
 # Usage: infra/dev-db.sh start|stop|reset|status
-# Creates role vera/vera and databases vera and vera_test on port 54329.
+# Creates role vera/vera and databases vera and vera_test on port 54329, with pgvector
+# (apt-get install postgresql-16-pgvector).
 set -euo pipefail
 
 D="${VERA_PGDATA:-/tmp/vera-pg}"
@@ -43,6 +44,9 @@ ensure_roles() {
     if [ -z "$(psql_super -tAc "select 1 from pg_database where datname='$db'")" ]; then
       psql_super -c "create database $db owner vera;" >/dev/null
     fi
+    # pgvector is not a trusted extension: only a superuser can create it (needs the
+    # postgresql-16-pgvector package). Migration 0022 then finds it in place.
+    psql_super -d "$db" -c "set client_min_messages = warning; create extension if not exists vector;" >/dev/null
   done
 }
 

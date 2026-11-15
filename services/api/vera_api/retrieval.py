@@ -1,15 +1,15 @@
 """Case-scoped retrieval over extracted document passages, and the tools specialists use.
 
-Ranking: Postgres full-text search (tsvector, English stemming) for keyword matches, and the
-cosine of a stored embedding for wording that differs from the query; the two rankings are
-fused by reciprocal rank (RRF). The embedder is an interface. The default HashingEmbedder is
-local and deterministic (hashed word and character 4-gram features), so CI and replay need no
-embedding provider; a hosted embedding model can implement the same interface.
+Ranking: Postgres full-text search (tsvector, English stemming, GIN index) for keyword matches
+and pgvector cosine distance (`<=>`, HNSW index) over passage embeddings for wording that
+differs from the query; the two rankings are fused by reciprocal rank (RRF). Both run in one
+SQL query, scoped to the case.
 
-Why no pgvector: a case holds a handful of documents (tens of passages). Retrieval is always
-scoped to one case, so the candidate set is small enough to score exactly in Python after one
-indexed SQL query; an ANN index would add an extension and a dependency without a measurable
-benefit at this volume. The full-text side uses the GIN index on document_passages.tsv.
+The default embedder is WordLlama l2_supercat (256 dimensions): static token embeddings
+distilled from an LLM, average-pooled. Its weights ship inside the `wordllama` wheel, so it runs
+on CPU in milliseconds with no network and no provider key, and the same model serves CI,
+replay and production. VERA_EMBEDDER=hash selects the hashing embedder kept as the measured
+lexical comparison in evals/rag_eval.py. A hosted embedding model can implement `Embedder`.
 
 Every result carries its provenance: case, evidence record and version, attachment, page,
 passage, content hash and the text. Only passages of a record's CURRENT version are returned:
@@ -96,6 +96,7 @@ _STOP = frozenset(
 class Embedder(Protocol):
     name: str
     dim: int
+    min_similarity: float
 
     def embed(self, text: str) -> list[float]: ...
 
@@ -107,6 +108,7 @@ class HashingEmbedder:
 
     name = "hash-ngram-v1"
     dim = 256
+    min_similarity = 0.25  # below this a cosine is noise for this embedder
 
     def embed(self, text: str) -> list[float]:
         vec = [0.0] * self.dim
@@ -129,7 +131,49 @@ def _features(text: str) -> Iterable[tuple[str, float]]:
                 yield f"g:{padded[i : i + 4]}", 0.5
 
 
-EMBEDDER: Embedder = HashingEmbedder()
+class WordLlamaEmbedder:
+    """WordLlama l2_supercat, 256 dimensions, loaded from the files bundled in the wheel
+    (downloads disabled: a missing file is an error, never a silent network fetch)."""
+
+    name = "wordllama-l2-supercat-256"
+    dim = 256
+    # Unrelated text scores around 0 to 0.1 with this model; paraphrases from about 0.25.
+    min_similarity = 0.2
+
+    def __init__(self) -> None:
+        from pathlib import Path
+
+        import wordllama
+
+        self._model = wordllama.WordLlama.load(
+            dim=self.dim, cache_dir=Path(wordllama.__file__).parent, disable_download=True
+        )
+
+    def embed(self, text: str) -> list[float]:
+        vec = self._model.embed([text], norm=True)[0]
+        return [round(float(v), 6) for v in vec]
+
+
+EMBEDDERS: dict[str, type[HashingEmbedder] | type[WordLlamaEmbedder]] = {
+    "wordllama": WordLlamaEmbedder,
+    "hash": HashingEmbedder,
+}
+_LOADED: dict[str, Embedder] = {}
+
+
+def embedder_named(key: str) -> Embedder:
+    if key not in EMBEDDERS:
+        raise ValueError(f"unknown embedder {key!r}; expected one of {sorted(EMBEDDERS)}")
+    if key not in _LOADED:
+        _LOADED[key] = EMBEDDERS[key]()
+    return _LOADED[key]
+
+
+def default_embedder() -> Embedder:
+    """The embedder new passages are indexed with and queries are embedded with."""
+    import os
+
+    return embedder_named(os.environ.get("VERA_EMBEDDER", "wordllama"))
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -139,10 +183,8 @@ def cosine(a: list[float], b: list[float]) -> float:
 # ---- search -----------------------------------------------------------------------------------
 
 RRF_K = 60
-# Below this cosine (and with no keyword match) a passage is not considered relevant at all.
-# Calibrated on the synthetic retrieval set (evals/rag_eval.py): unrelated passages score
-# below 0.2 with the hashing embedder; the minimum relevant one scores above 0.3.
-SEMANTIC_MIN = 0.25
+# A passage with no keyword match counts as a semantic hit only at or above the embedder's
+# min_similarity (cosine of normalized vectors).
 MAX_LIMIT = 8
 
 Mode = Literal["hybrid", "keyword"]
@@ -227,7 +269,8 @@ def search(
     argument; record_ids and document_types only narrow within the case."""
     started = time.perf_counter()
     limit = max(1, min(int(limit), MAX_LIMIT))
-    emb = embedder or EMBEDDER
+    emb = embedder or default_embedder()
+    qvec = emb.embed(query)
     current = _current_versions(session, case_id)
     terms = _query_terms(query)
     tsq = func.websearch_to_tsquery("english", " or ".join(terms) if terms else "")
@@ -238,6 +281,8 @@ def search(
             Attachment.file_name,
             func.ts_rank_cd(DocumentPassage.tsv, tsq).label("kw"),
             DocumentPassage.tsv.op("@@")(tsq).label("matched"),
+            (1 - DocumentPassage.embedding.cosine_distance(qvec)).label("sim"),
+            (DocumentPassage.embedder == emb.name).label("same_embedder"),
             *(
                 DocumentPassage.tsv.op("@@")(func.plainto_tsquery("english", t)).label(f"t{i}")
                 for i, t in enumerate(terms)
@@ -265,16 +310,18 @@ def search(
             "No extracted documents match these filters.",
             _ms(started),
         )
-    qvec = emb.embed(query)
     scored = []
     hits: dict[str, tuple[str, ...]] = {}
     for row in rows:
-        p, dtype, fname, kw, matched = row[:5]
-        hits[p.id] = tuple(t for t, hit in zip(terms, row[5:], strict=True) if hit)
-        sem = cosine(qvec, list(p.embedding)) if p.embedder == emb.name else 0.0
+        p, dtype, fname, kw, matched, sim, same = row[:7]
+        hits[p.id] = tuple(t for t, hit in zip(terms, row[7:], strict=True) if hit)
+        # a vector written by another embedder lives in a different space: no semantic score
+        sem = float(sim) if same and sim is not None else 0.0
         scored.append((p, dtype, fname, float(kw or 0.0), bool(matched), sem))
     kw_order = sorted((s for s in scored if s[4]), key=lambda s: (-s[3], s[0].id))
-    sem_order = sorted((s for s in scored if s[5] >= SEMANTIC_MIN), key=lambda s: (-s[5], s[0].id))
+    sem_order = sorted(
+        (s for s in scored if s[5] >= emb.min_similarity), key=lambda s: (-s[5], s[0].id)
+    )
     kw_rank = {s[0].id: i + 1 for i, s in enumerate(kw_order)}
     sem_rank = {s[0].id: i + 1 for i, s in enumerate(sem_order)}
     out: list[Passage] = []
