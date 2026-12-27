@@ -1,5 +1,6 @@
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
@@ -271,7 +272,14 @@ def counts(session: DbSession) -> dict[str, int]:
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
     settings = settings or Settings()
     settings.secret()  # fail fast when a non-synthetic env has no session secret
-    app = FastAPI(title="Vera API")
+    engine = make_engine(settings.database_url)
+
+    @asynccontextmanager
+    async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        engine.dispose()  # return pooled connections to Postgres when the app stops
+
+    app = FastAPI(title="Vera API", lifespan=_lifespan)
 
     @app.exception_handler(CommandError)
     async def _command_error(_: Request, exc: CommandError) -> JSONResponse:
@@ -293,7 +301,6 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             {"code": "schema_invalid", "message": f"{where}: {first['msg']}"}, status_code=422
         )
 
-    engine = make_engine(settings.database_url)
     app.state.settings = settings
     app.state.clock = clock or default_demo_clock(settings.demo_tz)
     app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
